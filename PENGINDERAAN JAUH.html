@@ -1,0 +1,1020 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sistem Penginderaan Jauh Interaktif</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+        body {
+            background-color: #e0f2fe;
+            color: #0f172a;
+            padding: 20px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            overflow: auto;
+        }
+
+        .zoom-wrapper {
+            transform-origin: center top;
+            transition: transform 0.2s ease-out;
+            width: 100%;
+            max-width: 1200px;
+            position: relative;
+        }
+
+        .global-zoom-controls {
+            position: absolute;
+            top: 12px;
+            right: 12px;
+            display: flex;
+            gap: 6px;
+            z-index: 50;
+            background: rgba(255, 255, 255, 0.9);
+            padding: 6px;
+            border-radius: 8px;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.15);
+            backdrop-filter: blur(4px);
+        }
+        .zoom-btn {
+            width: 32px;
+            height: 32px;
+            border: 1px solid #0284c7;
+            background: #ffffff;
+            color: #0284c7;
+            border-radius: 6px;
+            font-weight: bold;
+            font-size: 14px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.2s ease;
+        }
+        .zoom-btn:hover {
+            background: #0284c7;
+            color: #ffffff;
+        }
+
+        .main-container {
+            width: 100%;
+            background: #ffffff;
+            border-radius: 16px;
+            box-shadow: 0 15px 35px rgba(2, 132, 199, 0.15);
+            border: 1px solid #bae6fd;
+            overflow: hidden;
+        }
+        
+        .header {
+            padding: 18px;
+            text-align: center;
+            background: #f0f9ff;
+            border-bottom: 1px solid #bae6fd;
+            padding-right: 140px;
+        }
+        .header h1 {
+            color: #0284c7;
+            font-size: 22px;
+            margin-bottom: 4px;
+        }
+        .header p {
+            color: #475569;
+            font-size: 14px;
+        }
+
+        .mode-switch-container {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            gap: 12px;
+            padding: 12px;
+            background: rgba(2, 132, 199, 0.05);
+            border-bottom: 1px solid #e2e8f0;
+        }
+        .mode-btn {
+            padding: 8px 18px;
+            border-radius: 20px;
+            border: 2px solid #0284c7;
+            background: #ffffff;
+            color: #0284c7;
+            font-weight: bold;
+            font-size: 14px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+        .mode-btn.active {
+            background: #0284c7;
+            color: #ffffff;
+            box-shadow: 0 4px 12px rgba(2, 132, 199, 0.3);
+        }
+
+        .content-split {
+            display: flex;
+            flex-direction: row;
+            min-height: 580px;
+        }
+        @media (max-width: 900px) {
+            .content-split {
+                flex-direction: column;
+            }
+            .header {
+                padding-right: 18px;
+                padding-top: 50px;
+            }
+        }
+
+        /* KOLOM KIRI: VISUAL */
+        .visual-column {
+            flex: 1.2;
+            background: linear-gradient(180deg, #e0f2fe 0%, #f0f9ff 100%);
+            position: relative;
+            padding: 20px;
+            border-right: 1px solid #bae6fd;
+            overflow: hidden;
+            transition: background 0.5s ease, border-color 0.5s ease;
+        }
+
+        .visual-column.active-mode {
+            background: linear-gradient(180deg, #020617 0%, #0f172a 100%);
+            border-color: #1e293b;
+        }
+
+        /* EFEK CAHAYA KILAT HALUS DI KEJAUHAN */
+        .lightning-flash {
+            position: absolute;
+            top: 0;
+            width: 45%;
+            height: 40%;
+            pointer-events: none;
+            opacity: 0;
+            z-index: 15;
+            border-radius: 50%;
+            filter: blur(25px);
+        }
+
+        .lightning-flash.left-pos {
+            left: -5%;
+            background: radial-gradient(circle at 30% 20%, rgba(186, 230, 253, 0.6) 0%, rgba(56, 189, 248, 0.2) 50%, transparent 80%);
+        }
+
+        .lightning-flash.right-pos {
+            right: -5%;
+            background: radial-gradient(circle at 70% 20%, rgba(186, 230, 253, 0.6) 0%, rgba(56, 189, 248, 0.2) 50%, transparent 80%);
+        }
+
+        .lightning-flash.flash-anim {
+            animation: flashPulse 3s ease-out forwards;
+        }
+
+        @keyframes flashPulse {
+            0% { opacity: 0; }
+            5% { opacity: 0.8; }
+            12% { opacity: 0.15; }
+            20% { opacity: 0.7; }
+            35% { opacity: 0.1; }
+            50% { opacity: 0.5; }
+            65% { opacity: 0.15; }
+            80% { opacity: 0.4; }
+            100% { opacity: 0; }
+        }
+
+        /* WADAH PETIR BERCABANG LEBIH BANYAK */
+        .lightning-bolt-container {
+            position: absolute;
+            top: 0px;
+            width: 40%;
+            height: 38%; /* Terbatas di bagian atas horizon */
+            pointer-events: none;
+            z-index: 16;
+            opacity: 0;
+            display: none;
+        }
+
+        .lightning-bolt-container.left-top {
+            left: 1%;
+        }
+
+        .lightning-bolt-container.right-top {
+            right: 1%;
+        }
+
+        .lightning-bolt-container.active-bolt {
+            display: block;
+        }
+
+        .lightning-bolt-container.bolt-anim {
+            animation: boltPulse 3s ease-out forwards;
+        }
+
+        @keyframes boltPulse {
+            0% { opacity: 0; }
+            5% { opacity: 0.95; }
+            12% { opacity: 0.2; }
+            20% { opacity: 0.85; }
+            35% { opacity: 0.1; }
+            50% { opacity: 0.75; }
+            65% { opacity: 0.2; }
+            80% { opacity: 0.45; }
+            100% { opacity: 0; }
+        }
+
+        /* EFEK BINTANG BERKELAP-KELIP PADA MODE MALAM */
+        .stars-container {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 45%;
+            pointer-events: none;
+            opacity: 0;
+            transition: opacity 0.5s ease;
+            z-index: 1;
+            overflow: hidden;
+        }
+        .visual-column.active-mode .stars-container {
+            opacity: 1;
+        }
+
+        .star {
+            position: absolute;
+            background-color: #ffffff;
+            border-radius: 50%;
+            box-shadow: 0 0 6px #ffffff, 0 0 10px #38bdf8;
+            animation: twinkle var(--duration, 3s) infinite ease-in-out var(--delay, 0s);
+        }
+
+        @keyframes twinkle {
+            0%, 100% {
+                opacity: 0.2;
+                transform: scale(0.7);
+            }
+            50% {
+                opacity: 1;
+                transform: scale(1.3);
+            }
+        }
+
+        .card-3d {
+            position: absolute;
+            width: 120px;
+            height: 120px;
+            background: #ffffff;
+            border: 2px solid #0284c7;
+            border-radius: 12px;
+            box-shadow: 0 10px 20px rgba(2, 132, 199, 0.15);
+            transform: rotateX(10deg) rotateY(-5deg);
+            transition: all 0.3s ease;
+            cursor: pointer;
+            z-index: 2;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .visual-column.active-mode .card-3d {
+            background: #090d16;
+            border-color: #38bdf8;
+            box-shadow: 0 10px 20px rgba(0, 0, 0, 0.6);
+        }
+
+        .card-3d:hover, .card-3d.active {
+            transform: rotateX(0deg) rotateY(0deg) scale(1.08);
+            border-color: #ea580c;
+            box-shadow: 0 0 20px rgba(234, 88, 12, 0.4);
+            z-index: 10;
+        }
+        .card-3d img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            transition: all 0.5s ease;
+        }
+
+        .visual-column.active-mode #comp-3 img {
+            filter: brightness(0.35) contrast(1.2);
+        }
+        .visual-column.active-mode #comp-4 img {
+            filter: brightness(0.7) contrast(1.1);
+        }
+
+        .card-label {
+            position: absolute;
+            bottom: 0;
+            width: 100%;
+            background: rgba(255, 255, 255, 0.9);
+            color: #0369a1;
+            font-size: 11px;
+            font-weight: bold;
+            text-align: center;
+            padding: 3px 0;
+            border-top: 1px solid #0284c7;
+            transition: all 0.3s ease;
+            z-index: 3;
+        }
+        .visual-column.active-mode .card-label {
+            background: rgba(2, 6, 23, 0.9);
+            color: #38bdf8;
+            border-color: #38bdf8;
+        }
+
+        #comp-1 { top: 30px; left: 30px; }
+        #comp-4 { top: 30px; left: 250px; }
+        #comp-3 { bottom: 30px; left: 40px; }
+        #comp-5 { bottom: 30px; left: 340px; }
+        #comp-6 { bottom: 30px; right: 15px; }
+
+        .city-lights-overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            display: none;
+            z-index: 2;
+        }
+        .visual-column.active-mode .city-lights-overlay {
+            display: block;
+        }
+
+        .text-atmosphere {
+            position: absolute;
+            top: 240px;
+            left: 80px;
+            background: rgba(2, 132, 199, 0.1);
+            border: 1px dashed #0284c7;
+            padding: 6px 14px;
+            border-radius: 20px;
+            color: #0369a1;
+            font-size: 12px;
+            font-weight: bold;
+            letter-spacing: 1px;
+            cursor: pointer;
+            z-index: 6;
+            backdrop-filter: blur(4px);
+            transition: all 0.3s ease;
+        }
+        .visual-column.active-mode .text-atmosphere {
+            background: rgba(56, 189, 248, 0.1);
+            border-color: #38bdf8;
+            color: #38bdf8;
+        }
+
+        .arrow-overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 5;
+        }
+
+        /* KOLOM KANAN: DESKRIPSI */
+        .info-column {
+            flex: 1.1;
+            padding: 28px;
+            background: #ffffff;
+            display: flex;
+            flex-direction: column;
+            justify-content: flex-start;
+            overflow-y: auto;
+            max-height: 600px;
+        }
+        .info-badge {
+            display: inline-block;
+            background: #e0f2fe;
+            color: #0369a1;
+            padding: 5px 14px;
+            border-radius: 20px;
+            font-size: 13px;
+            font-weight: bold;
+            margin-bottom: 12px;
+            width: fit-content;
+        }
+        .info-title {
+            color: #0284c7;
+            font-size: 22px;
+            margin-bottom: 10px;
+            line-height: 1.3;
+        }
+        .info-desc {
+            color: #334155;
+            font-size: 15px;
+            line-height: 1.6;
+            margin-bottom: 16px;
+            text-align: justify;
+        }
+
+        /* STYLE GAMBAR DI DESKRIPSI */
+        .info-image-container {
+            width: 100%;
+            margin: 12px 0 16px 0;
+            border-radius: 10px;
+            overflow: hidden;
+            border: 1px solid #bae6fd;
+            box-shadow: 0 4px 10px rgba(0, 0, 0, 0.05);
+            background: #f8fafc;
+        }
+        .info-image-container img {
+            width: 100%;
+            height: auto;
+            display: block;
+            object-fit: contain;
+        }
+        .info-image-caption {
+            font-size: 12px;
+            color: #64748b;
+            text-align: center;
+            padding: 6px 10px;
+            background: #f1f5f9;
+            border-top: 1px solid #e2e8f0;
+            font-style: italic;
+        }
+
+        .info-details {
+            background: #f8fafc;
+            border-left: 4px solid #0284c7;
+            padding: 14px 16px;
+            border-radius: 0 8px 8px 0;
+        }
+        .info-details ul {
+            margin-left: 18px;
+            color: #475569;
+            font-size: 14px;
+            line-height: 1.6;
+        }
+        .info-details li {
+            margin-bottom: 10px;
+        }
+    </style>
+</head>
+<body>
+
+<div class="zoom-wrapper" id="zoom-wrapper">
+
+    <div class="global-zoom-controls">
+        <button class="zoom-btn" onclick="zoomIn()" title="Zoom In">+</button>
+        <button class="zoom-btn" onclick="zoomOut()" title="Zoom Out">-</button>
+        <button class="zoom-btn" onclick="resetZoom()" title="Reset Zoom">⟲</button>
+    </div>
+
+    <div class="main-container">
+        <div class="header">
+            <h1 id="main-title">Sistem Penginderaan Jauh Interaktif (Sistem Pasif)</h1>
+            <p>Darmadi, S. Pd;   MAN 11 Jkt.</p>
+        </div>
+
+        <div class="mode-switch-container">
+            <button class="mode-btn active" id="btn-pasif" onclick="switchSystem('pasif')">Sistem Pasif (Siang / Matahari)</button>
+            <button class="mode-btn" id="btn-aktif" onclick="switchSystem('aktif')">Sistem Aktif (Malam / Radar Satelit)</button>
+        </div>
+
+        <div class="content-split">
+            <div class="visual-column" id="visual-column">
+                <!-- EFEK CAHAYA KILAT HALUS -->
+                <div class="lightning-flash" id="lightning-flash"></div>
+
+                <!-- PETIR BERCABANG BANYAK DI KIRI ATAS (MENGECIL KETIK MENGALIR KE BAWAH) -->
+                <svg class="lightning-bolt-container left-top" id="bolt-left" viewBox="0 0 200 200" preserveAspectRatio="none">
+                    <g filter="drop-shadow(0px 0px 4px #38bdf8) drop-shadow(0px 0px 6px #ffffff)">
+                        <!-- Batang Utama Atas (Tebal) -->
+                        <polyline points="100,0 90,30 110,50 85,85" stroke="#ffffff" stroke-width="2.5" fill="none"/>
+                        
+                        <!-- Cabang Utama Tengah (Medium) -->
+                        <polyline points="85,85 70,110 95,135 65,160" stroke="#f0f9ff" stroke-width="1.6" fill="none"/>
+                        <polyline points="85,85 115,115 105,140 130,165" stroke="#f0f9ff" stroke-width="1.5" fill="none"/>
+                        
+                        <!-- Ranting-Ranting Kecil Bagian Bawah (Menyeber Banyak & Tipis) -->
+                        <polyline points="70,110 50,130 58,148 40,170" stroke="#bae6fd" stroke-width="1.0" fill="none"/>
+                        <polyline points="95,135 85,155 100,172 90,190" stroke="#bae6fd" stroke-width="0.8" fill="none"/>
+                        <polyline points="65,160 55,178 62,192" stroke="#bae6fd" stroke-width="0.6" fill="none"/>
+                        <polyline points="115,115 135,132 128,150" stroke="#bae6fd" stroke-width="0.9" fill="none"/>
+                        <polyline points="105,140 118,160 112,178 122,195" stroke="#e0f2fe" stroke-width="0.7" fill="none"/>
+                        <polyline points="130,165 145,180 140,195" stroke="#e0f2fe" stroke-width="0.5" fill="none"/>
+                        <polyline points="110,50 135,70 125,90 145,110" stroke="#e0f2fe" stroke-width="1.2" fill="none"/>
+                        <polyline points="135,70 150,85 160,105" stroke="#bae6fd" stroke-width="0.8" fill="none"/>
+                    </g>
+                </svg>
+
+                <!-- PETIR BERCABANG BANYAK DI KANAN ATAS (MENGECIL KETIK MENGALIR KE BAWAH) -->
+                <svg class="lightning-bolt-container right-top" id="bolt-right" viewBox="0 0 200 200" preserveAspectRatio="none">
+                    <g filter="drop-shadow(0px 0px 4px #38bdf8) drop-shadow(0px 0px 6px #ffffff)">
+                        <!-- Batang Utama Atas (Tebal) -->
+                        <polyline points="100,0 115,28 90,52 120,82" stroke="#ffffff" stroke-width="2.5" fill="none"/>
+                        
+                        <!-- Cabang Utama Tengah (Medium) -->
+                        <polyline points="120,82 135,108 110,138 140,162" stroke="#f0f9ff" stroke-width="1.6" fill="none"/>
+                        <polyline points="120,82 90,112 102,138 75,168" stroke="#f0f9ff" stroke-width="1.5" fill="none"/>
+                        
+                        <!-- Ranting-Ranting Kecil Bagian Bawah (Menyeber Banyak & Tipis) -->
+                        <polyline points="135,108 155,128 148,148 165,172" stroke="#bae6fd" stroke-width="1.0" fill="none"/>
+                        <polyline points="110,138 120,158 108,175 118,192" stroke="#bae6fd" stroke-width="0.8" fill="none"/>
+                        <polyline points="140,162 152,178 146,194" stroke="#bae6fd" stroke-width="0.6" fill="none"/>
+                        <polyline points="90,112 72,130 80,148" stroke="#bae6fd" stroke-width="0.9" fill="none"/>
+                        <polyline points="102,138 88,158 95,178 82,195" stroke="#e0f2fe" stroke-width="0.7" fill="none"/>
+                        <polyline points="75,168 60,182 66,196" stroke="#e0f2fe" stroke-width="0.5" fill="none"/>
+                        <polyline points="90,52 65,72 78,92 58,112" stroke="#e0f2fe" stroke-width="1.2" fill="none"/>
+                        <polyline points="65,72 48,88 40,108" stroke="#bae6fd" stroke-width="0.8" fill="none"/>
+                    </g>
+                </svg>
+
+                <!-- WADAH BINTANG ASTRONOMI MODE MALAM -->
+                <div class="stars-container" id="stars-container"></div>
+
+                <svg class="arrow-overlay">
+                    <defs>
+                        <marker id="arrow-orange" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                            <path d="M 0 0 L 10 5 L 0 10 z" fill="#ea580c"/>
+                        </marker>
+                        <marker id="arrow-blue" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                            <path d="M 0 0 L 10 5 L 0 10 z" fill="#0284c7"/>
+                        </marker>
+                        <marker id="arrow-cyan" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                            <path d="M 0 0 L 10 5 L 0 10 z" fill="#38bdf8"/>
+                        </marker>
+                        <marker id="arrow-green" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                            <path d="M 0 0 L 10 5 L 0 10 z" fill="#10b981"/>
+                        </marker>
+                        <marker id="arrow-purple" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                            <path d="M 0 0 L 10 5 L 0 10 z" fill="#9333ea"/>
+                        </marker>
+                    </defs>
+                    <g id="arrows-group"></g>
+                </svg>
+
+                <div class="card-3d" id="comp-1" onmouseover="updateInfo(0)" onclick="updateInfo(0)">
+                    <svg viewBox="0 0 100 100" width="80" height="80">
+                        <circle cx="50" cy="50" r="28" fill="url(#sun-grad)"/>
+                        <path d="M50 5 V18 M50 82 V95 M5 50 H18 M82 50 H95 M18 18 L27 27 M73 73 L82 82 M18 82 L27 73 M73 18 L82 27" stroke="#f59e0b" stroke-width="5" stroke-linecap="round"/>
+                        <defs>
+                            <radialGradient id="sun-grad">
+                                <stop offset="0%" stop-color="#fef08a"/>
+                                <stop offset="100%" stop-color="#ea580c"/>
+                            </radialGradient>
+                        </defs>
+                    </svg>
+                    <span class="card-label">1. Matahari (Sumber)</span>
+                </div>
+
+                <div class="text-atmosphere" id="comp-2" onmouseover="updateInfo(1)" onclick="updateInfo(1)">
+                    2. ATMOSFER
+                </div>
+
+                <div class="card-3d" id="comp-3" onmouseover="updateInfo(2)" onclick="updateInfo(2)">
+                    <img src="https://cdn.pixabay.com/photo/2017/07/20/06/56/city-2521446_1280.jpg" alt="Objek di Bumi">
+                    <svg class="city-lights-overlay" viewBox="0 0 100 100">
+                        <circle cx="25" cy="35" r="1.5" fill="#fef08a"/>
+                        <circle cx="32" cy="35" r="1.5" fill="#fef08a"/>
+                        <circle cx="25" cy="45" r="1.5" fill="#fef08a"/>
+                        <circle cx="32" cy="45" r="1.2" fill="#fdba74"/>
+                        <circle cx="55" cy="25" r="1.5" fill="#fef08a"/>
+                        <circle cx="62" cy="25" r="1.5" fill="#fef08a"/>
+                        <circle cx="55" cy="38" r="1.2" fill="#fef08a"/>
+                        <circle cx="62" cy="38" r="1.5" fill="#fef08a"/>
+                        <circle cx="75" cy="40" r="1.5" fill="#fdba74"/>
+                        <circle cx="82" cy="40" r="1.5" fill="#fef08a"/>
+                        <path d="M 10 70 Q 50 75 90 68" stroke="#f97316" stroke-width="2" stroke-dasharray="1,4" fill="none" />
+                        <path d="M 20 82 Q 55 85 85 80" stroke="#f59e0b" stroke-width="2" stroke-dasharray="1,5" fill="none" />
+                    </svg>
+                    <span class="card-label">3. Objek Bumi</span>
+                </div>
+
+                <div class="card-3d" id="comp-4" onmouseover="updateInfo(3)" onclick="updateInfo(3)">
+                    <img src="https://environesia.co.id/uploads/blog/20260109143422-2026-01-09blog143419.png" alt="Satelit">
+                    <span class="card-label" id="label-comp-4">4. Sensor & Wahana</span>
+                </div>
+
+                <div class="card-3d" id="comp-5" onmouseover="updateInfo(4)" onclick="updateInfo(4)">
+                    <img src="https://www.shutterstock.com/image-photo/city-planner-analyzing-zoning-maps-260nw-2760058213.jpg" alt="Citra Satelit">
+                    <span class="card-label">5. Citra Satelit Map</span>
+                </div>
+
+                <div class="card-3d" id="comp-6" onmouseover="updateInfo(5)" onclick="updateInfo(5)">
+                    <img src="https://img.pikbest.com/png-images/20250510/group-of-people-sitting-around-a-table-representation-discussion-and-decision-making_11707166.png!bw700" alt="Pengguna Data">
+                    <span class="card-label">6. Pengguna (User)</span>
+                </div>
+            </div>
+
+            <!-- AREA DESKRIPSI -->
+            <div class="info-column">
+                <span class="info-badge" id="info-badge">Komponen 1</span>
+                <h2 class="info-title" id="info-title">1. Sumber Tenaga Alami (Matahari)</h2>
+                <p class="info-desc" id="info-desc">
+                    Penyedia energi utama yang memancarkan gelombang elektromagnetik ke arah permukaan bumi.
+                </p>
+                
+                <div id="info-image-wrapper"></div>
+
+                <div class="info-details">
+                    <ul id="info-list">
+                        <li><b>Sistem Pasif:</b> Memanfaatkan paparan cahaya Matahari alami di siang hari.</li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    let currentMode = 'pasif';
+    let currentSelectedComp = 0;
+    let currentScale = 1;
+    let lightningTimer = null;
+    let lastPosition = 'right';
+
+    // TRIGGER KILAT DAN SAMBARAN PETIR BERCABANG
+    function triggerLightning() {
+        if (currentMode !== 'aktif') return;
+        
+        const flashEl = document.getElementById('lightning-flash');
+        const boltLeft = document.getElementById('bolt-left');
+        const boltRight = document.getElementById('bolt-right');
+
+        const nextPosition = (lastPosition === 'left') ? 'right' : 'left';
+        lastPosition = nextPosition;
+
+        const activeBolt = (nextPosition === 'left') ? boltLeft : boltRight;
+        const inactiveBolt = (nextPosition === 'left') ? boltRight : boltLeft;
+
+        // Posisikan efek pendar cahaya
+        flashEl.classList.remove('left-pos', 'right-pos');
+        flashEl.classList.add(`${nextPosition}-pos`);
+
+        inactiveBolt.classList.remove('active-bolt', 'bolt-anim');
+        activeBolt.classList.add('active-bolt');
+
+        // Reset animasi
+        flashEl.classList.remove('flash-anim');
+        activeBolt.classList.remove('bolt-anim');
+        
+        void flashEl.offsetWidth;
+        void activeBolt.offsetWidth;
+
+        // Jalankan animasi durasi 3 detik
+        flashEl.classList.add('flash-anim');
+        activeBolt.classList.add('bolt-anim');
+    }
+
+    // MANAJEMEN TIMER (SETIAP 20 DETIK)
+    function startLightningTimer() {
+        stopLightningTimer();
+        
+        setTimeout(() => {
+            if (currentMode === 'aktif') triggerLightning();
+        }, 2000);
+
+        lightningTimer = setInterval(() => {
+            if (currentMode === 'aktif') {
+                triggerLightning();
+            }
+        }, 20000);
+    }
+
+    function stopLightningTimer() {
+        if (lightningTimer) {
+            clearInterval(lightningTimer);
+            lightningTimer = null;
+        }
+    }
+
+    function createStars() {
+        const starsContainer = document.getElementById('stars-container');
+        starsContainer.innerHTML = '';
+        const starCount = 35;
+
+        for (let i = 0; i < starCount; i++) {
+            const star = document.createElement('div');
+            star.className = 'star';
+            
+            const size = Math.random() * 2.5 + 1;
+            const top = Math.random() * 95;
+            const left = Math.random() * 98;
+            const duration = Math.random() * 3 + 1.5;
+            const delay = Math.random() * 3;
+
+            star.style.width = `${size}px`;
+            star.style.height = `${size}px`;
+            star.style.top = `${top}%`;
+            star.style.left = `${left}%`;
+            star.style.setProperty('--duration', `${duration}s`);
+            star.style.setProperty('--delay', `${delay}s`);
+
+            starsContainer.appendChild(star);
+        }
+    }
+
+    const pasifData = [
+        {
+            badge: "Komponen 1 (Sistem Pasif)",
+            title: "1. Sumber Tenaga Alami (Matahari)",
+            desc: "Berdasarkan literatur geografi (Sutanto, 1986), sistem pasif bergantung sepenuhnya pada radiasi Matahari sebagai sumber gelombang elektromagnetik alami. Energi elektromagnetik yang dipancarkan mencakup spektrum tampak (visible light), inframerah (IR), hingga ultraviolet.",
+            image: "https://imgix2.ruangguru.com/assets/miscellaneous/jpg_6hbhne_7473.jpg",
+            imageCaption: "Spektrum Gelombang Elektromagnetik dan Panjang Gelombangnya",
+            list: [
+                "<b>Pengertian Sumber Energi:</b> Sumber energi dalam penginderaan jauh adalah penyedia tenaga utama dalam bentuk gelombang elektromagnetik yang berfungsi menyinari objek di permukaan bumi sehingga objek tersebut dapat memantulkan atau memancarkan kembali gelombangnya untuk direkam oleh sensor.",
+                "<b>Macam-Macam Sumber Energi:</b><br>• <i>Sumber Energi Alami (Sistem Pasif):</i> Berasal dari sinar Matahari (radiasi surya) yang memancar alami pada siang hari, serta radiasi termal bumi.<br>• <i>Sumber Energi Buatan (Sistem Aktif):</i> Energi yang dibuat dan dipancarkan secara mandiri oleh instrumen wahana penginderaan jauh, seperti pulsa gelombang mikro (radar) atau pancaran sinar laser (LiDAR).",
+                "<b>Fungsi Sumber Energi dalam Penginderaan Jauh:</b><br>1. <i>Menyinari dan Menerangi Objek:</i> Memberikan pancaran gelombang ke permukaan bumi agar objek (vegetasi, air, bangunan, tanah) dapat merespons.<br>2. <i>Membawa Informasi Kejadian/Objek:</i> Pantulan atau pancaran energi beraksi sebagai pembawa sinyal informasi objek menuju sensor untuk direkam menjadi citra.",
+                "<b>Mekanisme Pancaran:</b> Foton dari matahari merambat melewati ruang hampa udara lalu mengenai permukaan objek di bumi.",
+                "<b>Keterbatasan Utama:</b> Hanya dapat bekerja efektif pada siang hari saat pencahayaan optimal dan bebas dari gangguan awan atau badai.",
+                "<b>Karakteristik Spektral:</b> Sangat baik untuk membedakan rona warna asli permukaan bumi (misalnya membedakan vegetasi sehat dan tidak sehat via gelombang inframerah dekat).",
+                "<b>Pemanfaatan Militer / Perang Era Modern:</b> Radiasi matahari dimanfaatkan oleh satelit pengintai optik Pasif (seperti Keyhole/KH-11) untuk mengambil foto beresolusi tinggi (sub-meter) posisi bunker, instalasi peluncur rudal, pangkalan militer, dan pergerakan konvoi kendaraan lapis baja lawan pada siang hari terang."
+            ]
+        },
+        {
+            badge: "Komponen 2 (Sistem Pasif)",
+            title: "2. Atmosfer & Jendela Atmosfer",
+            desc: "Menurut USGS dan Lillesand & Kiefer, atmosfer bertindak sebagai media perantara sekaligus penghambat gelombang elektromagnetik. Interaksi radiasi surya dengan partikel gas dan aerosol di atmosfer memicu fenomena hamburan (scattering) serta serapan (absorption) yang menentukan ketersediaan jendela atmosfer.",
+            image: null,
+            list: [
+                "<b>Hamburan Rayleigh (Selektif):</b> Terjadi ketika ukuran partikel/molekul gas atmosfer (seperti N<sub>2</sub> dan O<sub>2</sub>) jauh lebih kecil daripada panjang gelombang radiasi (d &ll; &lambda;). Efek hamburan berbanding terbalik dengan pangkat empat panjang gelombang (1/&lambda;<sup>4</sup>), sehingga gelombang pendek (seperti warna biru) dihamburkan jauh lebih kuat dibandingkan gelombang panjang (merah). Fenomena ini menjadi penyebab utama langit tampak berwarna biru pada siang hari dan menyebabkan efek <i>haze</i> (kabur) biru pada perekaman citra spektrum tampak.",
+                "<b>Hamburan Mie (Sedikit Selektif):</b> Terjadi ketika ukuran partikel di atmosfer (seperti debu, asap, polutan, uap air, dan aerosol) sebanding atau hampir sama dengan panjang gelombang radiasi (d &approx; &lambda;). Hamburan ini dominan memengaruhi gelombang tampak hingga inframerah dekat dan cenderung terfokus ke arah depan.",
+                "<b>Hamburan Non-Selektif:</b> Terjadi saat partikel jauh lebih besar dari panjang gelombang (d &gg; &lambda;), seperti tetesan air awan dan kabut tebal, sehingga menghamburkan seluruh warna spektrum tampak secara merata (menjadikan awan tampak berwarna putih).",
+                "<b>Serapan (Absorption):</b> Uap air (H<sub>2</sub>O), karbon dioksida (CO<sub>2</sub>), dan ozon (O<sub>3</sub>) menyerap radiasi gelombang tertentu di atmosfer secara signifikan.",
+                "<b>Jendela Atmosfer:</b> Bagian spektrum elektromagnetik yang lolos dari hamburan dan serapan kuat (seperti spektrum tampak 0,4 - 0,7 &mu;m dan inframerah) sehingga dapat digunakan untuk penginderaan jauh.",
+                "<b>Pemanfaatan Militer / Perang Era Modern:</b> Analisis jendela atmosfer memungkinkan sistem intelijen memprediksi gangguan radiasi akibat asap bom, debu ledakan, atau flare penyamaran. Perencana militer memilih band spektral inframerah pendek (SWIR) yang mampu menembus tipisnya asap medan tempur untuk mendeteksi posisi pasukan musuh."
+            ]
+        },
+        {
+            badge: "Komponen 3 (Sistem Pasif)",
+            title: "3. Objek di Bumi (Permukaan & Target)",
+            desc: "Objek di permukaan bumi berupa tutupan lahan (vegetasi, perairan, pemukiman, dan tanah) memiliki daya reflektansi (pantulan) yang berbeda-beda tergantung karakteristik fisik dan kimianya.",
+            image: null,
+            list: [
+                "<b>Pantulan Spektral:</b> Klorofil pada daun menyerap warna merah/biru dan memantulkan warna hijau serta inframerah dekat secara kuat.",
+                "<b>Air & Tanah:</b> Air menyerap hampir seluruh spektrum inframerah (terlihat gelap pada citra), sedangkan tanah kering memantulkan spektrum lebih merata.",
+                "<b>Target Respons:</b> Perbedaan persentase pantulan inilah yang membentuk rona dan tekstur unik pada citra satelit.",
+                "<b>Macam-Macam Objek Fenomena Alam (Alami/Litosfer, Hidrosfer, Biosfer):</b><br>• <i>Bentang Alam Litosfer:</i> Gunung api, bukit, lembah, puncak pegunungan, pegunungan lipatan, serta batuan pembentuk lahan.<br>• <i>Bentang Perairan (Hidrosfer):</i> Sungai alami, danau, laut, selat, muara/estuari, serta gletser.<br>• <i>Vegetasi & Biosfer:</i> Hutan hujan tropis, hutan bakau (mangrove), padang rumput (savana), dan daerah rawa alami.",
+                "<b>Macam-Macam Objek Fenomena Sosial/Budaya (Buatan Manusia/Antroposfer):</b><br>• <i>Pemukiman & Bangunan:</i> Kawasan perumahan, gedung perkantoran, kompleks industri, dan fasilitas umum.<br>• <i>Jaringan Transportasi:</i> Jalan raya, rel kereta api, landasan pacu bandara, pelabuhan, dan jembatan.",
+                "<b>Pemanfaatan Militer / Perang Era Modern:</b> Mendeteksi jaring camouflage (kamuflase buatan) yang mencoba menirukan dedaunan alami; dedaunan asli memantulkan gelombang Inframerah Dekat (NIR) dengan kuat, sementara jaring kain/cat sintetis tidak. Ini memudahkan deteksi posisi meriam atau tank yang disembunyikan di balik semak."
+            ]
+        },
+        {
+            badge: "Komponen 4 (Sistem Pasif)",
+            title: "4. Sensor Optik & Wahana Satelit",
+            desc: "Menurut referensi LAPAN/BRIN, wahana (seperti satelit Landsat-8, Sentinel-2, atau SPOT) mengusung sensor optik-elektronik untuk merekam pantulan radiasi matahari dari bumi.",
+            image: null,
+            list: [
+                "<b>Fungsi Sensor:</b> Merekam gelombang spektral yang dipantulkan objek dan mengubah sinyal foton menjadi sinyal digital (Digital Number).",
+                "<b>Penyimpanan & Transmisi:</b> Data digital diproses di dalam satelit dan dipancarkan ke stasiun bumi melalui gelombang radio.",
+                "<b>Komponen Detektor:</b> Memanfaatkan detektor CCD/CMOS yang peka terhadap spektrum tampak hingga Thermal Infrared.",
+                "<b>Macam-Macam Sensor:</b><br>• <i>Sensor Fotografi:</i> Menggunakan kamera berbahan pemeka film yang merekam pantulan sinyal tampak/inframerah langsung secara analog. Hasil perekaman berupa foto udara.<br>• <i>Sensor Non-Fotografi (Elektronik):</i> Menggunakan detektor elektronik (seperti scanner, pushbroom, whiskbroom) yang merekam radiasi gelombang dalam bentuk sinyal digital/elektrik yang kemudian diubah menjadi angka digital (Digital Number/DN).",
+                "<b>Macam-Macam Wahana:</b><br>• <i>Pesawat Udara (Aircraft):</i> Wahana terbang rendah hingga menengah (ketinggian 1.000 - 15.000 m) untuk cakupan lokal/regional beresolusi sangat tinggi.<br>• <i>Satelit (Orbital Satellite):</i> Wahana antariksa yang beroperasi pada orbit bumi (ketinggian 300 - 36.000 km) untuk pemantauan kontinu dan global (contoh: Landsat, Sentinel, SPOT).<br>• <i>Pesawat Nirawak / Drone (UAV):</i> Wahana terbang tanpa awak beroperasi pada ketinggian rendah (&lt;500 m) untuk pemetaan area mikro yang sangat spesifik dan fleksibel.",
+                "<b>Pemanfaatan Militer / Perang Era Modern:</b> Penggunaan drone pengintai (seperti RQ-4 Global Hawk atau drone FPV) dan satelit komersial/militer optik resolusi sangat tinggi (hingga 10-30 cm) untuk melakukan rekognisi waktu nyata (real-time ISR), penentuan koordinat target serangan artileri presisi (BDA - Bomb Damage Assessment)."
+            ]
+        },
+        {
+            badge: "Komponen 5 (Sistem Pasif)",
+            title: "5. Perolehan Data & Macam-Macam Citra Foto",
+            desc: "Berdasarkan referensi Blog Geografi mengenai hasil penginderaan jauh, perolehan data menghasilkan citra foto yang dapat diklasifikasikan berdasarkan beberapa kriteria utama:",
+            image: null,
+            list: [
+                "<b>Berdasarkan Spektrum Elektromagnetik:</b><br>• <i>Foto Ultraviolet:</i> Menggunakan spektrum ultraviolet (0,29 &mu;m). Sangat peka terhadap ceceran minyak di laut dan tumpahan zat kimia.<br>• <i>Foto Ortokromatik:</i> Menggunakan spektrum biru hingga hijau (0,4 - 0,56 &mu;m). Baik untuk kajian objek di dasar perairan yang dangkal.<br>• <i>Foto Pankromatik:</i> Menggunakan seluruh spektrum tampak (0,4 - 0,7 &mu;m). Paling banyak digunakan untuk pemetaan umum dan penutupan lahan.<br>• <i>Foto Inframerah Termal/Termal Termodifikasi:</i> Menggunakan spektrum inframerah dekat hingga termal. Sangat baik membedakan vegetasi sehat/sakit dan kelembapan tanah.",
+                "<b>Berdasarkan Sumbu Kamera:</b><br>• <i>Foto Vertikal (Tegak):</i> Sumbu kamera tegak lurus dengan permukaan bumi (90&deg;). Digunakan untuk pemetaan peta dasar.<br>• <i>Foto Condong / Miring:</i> Sumbu kamera membentuk sudut miring. Memudahkan analisis bentuk objek dari samping.",
+                "<b>Berdasarkan Jenis Kamera:</b><br>• <i>Foto Tunggal:</i> Dibuat dengan satu kamera tunggal pada satu titik perekaman.<br>• <i>Foto Jamak:</i> Dibuat pada saat bersamaan menggunakan beberapa kamera dengan spektrum berbeda.",
+                "<b>Berdasarkan Warna yang Digunakan:</b><br>• <i>Foto Warna Asli (True Color):</i> Menampilkan warna objek sesuai warna penglihatan mata manusia.<br>• <i>Foto Warna Semu (False Color / Color Infrared):</i> Warna objek tidak sama dengan warna asli (vegetasi hijau tampak berwarna merah terang).",
+                "<b>Berdasarkan Wahana yang Digunakan:</b><br>• <i>Foto Udara:</i> Direkam menggunakan pesawat udara, drone, atau balon udara.<br>• <i>Foto Satelit (Orbital):</i> Direkam menggunakan wahana satelit di ruang angkasa.",
+                "<b>Pemanfaatan Militer / Perang Era Modern:</b> Pemanfaatan foto satelit Pankromatik dan False-Color beresolusi super-tinggi untuk menganalisis kerusakan infrastruktur musuh sesudah gempuran (Bomb Damage Assessment / BDA) serta memetakan parit pertahanan (trench systems) secara detail."
+            ]
+        },
+        {
+            badge: "Komponen 6 (Sistem Pasif)",
+            title: "6. Pengguna Data (User & Sistem Informasi)",
+            desc: "Komponen akhir yang sangat krusial. Pengguna terdiri dari analis spasial, instansi pemerintah, akademisi, hingga GIS engineer yang mengolah data menjadi informasi keputusan.",
+            image: null,
+            list: [
+                "<b>Aplikasi Terapan:</b> Pemetaan penutupan lahan, estimasi hasil panen pertanian, monitoring kerusakan hutan (deforestasi), dan tata ruang kota.",
+                "<b>Integrasi GIS:</b> Citra diolah bersama data vektor menggunakan Software SIG (ArcGIS, QGIS) untuk analisis spasial lebih lanjut.",
+                "<b>Pemanfaatan Penginderaan Jauh di Berbagai Bidang:</b><br>• <i>Bidang Kehutanan:</i> Pemantauan laju deforestasi, inventarisasi jenis kayu, deteksi titik api (hotspot) kebakaran hutan, serta perencanaan reboisasi.<br>• <i>Bidang Kelautan & Oseanografi:</i> Pemetaan potensi ikan (lokasi zona potensi penangkapan ikan/ZPPI), pemantauan suhu permukaan laut (SPL), analisis abrasi pantai, serta inventarisasi terumbu karang dan hutan bakau (mangrove).<br>• <i>Bidang Meteorologi & Klimatologi:</i> Pengamatan pola pergerakan awan, analisis pembentukan badai/siklon, pemantauan curah hujan, serta pemodelan perubahan iklim global.<br>• <i>Bidang Hidrologi:</i> Pemetaan Daerah Aliran Sungai (DAS), pemantauan luas genangan banjir, kelembapan tanah, serta pemantauan volume air dan sedimentasi danau/waduk.<br>• <i>Bidang Kebencanaan & Lingkungan:</i> Deteksi dini dan pemetaan dampak bencana (banjir, longsor, letusan gunung api, tsunami), serta analisis pencemaran lingkungan (tumpahan minyak, kualitas udara).<br>• <i>Bidang Tata Ruang & Pemukiman (Urban):</i> Perencanaan tata ruang wilayah (RTRW), pemantauan pemukiman kumuh (slum area), alih fungsi lahan pertanian ke non-pertanian, serta jaringan transportasi.<br>• <i>Bidang Geologi & Pertambangan:</i> Pemetaan struktur geologi (patahan, lipatan), inventarisasi potensi bahan tambang/mineral, serta pemantauan kawasan bekas tambang.",
+                "<b>Pemanfaatan Militer / Perang Era Modern:</b> Pusat Komando Pertahanan Komputasional (C4ISR) menggabungkan citra penginderaan jauh pasif dengan algoritma AI untuk otomatisasi pelacakan konvoi musuh, analisis kerentanan rute evakuasi, dan pembuatan peta topografi digital 3D medan pertempuran."
+            ]
+        }
+    ];
+
+    const aktifData = [
+        {
+            badge: "Sistem Aktif (Radar/LiDAR/Sonar)",
+            title: "Sistem Aktif (Sumber Pulsa Buatan)",
+            desc: "Berdasarkan standar penginderaan jauh modern (ESA & NASA), sistem aktif tidak membutuhkan radiasi Matahari. Wahana secara mandiri memancarkan sumber energi buatan sendiri ke arah objek lalu merekam gelombang pantulannya.",
+            image: null,
+            list: [
+                "<b>Pengertian Sumber Energi:</b> Sumber energi dalam sistem penginderaan jauh aktif adalah sumber tenaga buatan berupa pemancar (transmitter) buatan manusia yang menghasilkan dan memancarkan radiasi gelombang elektromagnetik atau akustik secara mandiri.",
+                "<b>Macam-Macam Energi yang Digunakan pada Sistem Aktif:</b><br>" +
+                "• <b>1. Energi Gelombang Mikro (Microwave Energy):</b> Digunakan oleh sistem Radar (misal <i>Synthetic Aperture Radar</i> / SAR). Memancarkan pulsa gelombang mikro buatan (seperti Band X &approx; 3 cm, Band C &approx; 5,6 cm, Band L &approx; 23 cm) untuk menembus awan dan merekam kekasaran permukaan serta kelembapan.<br>" +
+                "• <b>2. Energi Cahaya Tampak & Inframerah Dekat (Sinar Laser Buatan):</b> Digunakan oleh sistem <b>LiDAR</b> (<i>Light Detection and Ranging</i>). Memancarkan pulsa laser buatan secara presisi untuk mengukur waktu tempuh cahaya dan membentuk pemodelan topografi 3D (DEM/DTM).<br>" +
+                "• <b>3. Energi Gelombang Suara / Akustik:</b> Digunakan oleh sistem <b>Sonar</b> (<i>Sound Navigation and Ranging</i>) khusus medium air. Memancarkan impuls gelombang suara di dalam air untuk pemetaan batimetri (kedalaman laut) dan topografi dasar laut.",
+                "<b>Fungsi Utama Sumber Energi Sistem Aktif:</b><br>1. <i>Pencahayaan Mandiri 24 Jam:</i> Memungkinkan perekaman secara konsisten baik siang maupun malam hari tanpa ketergantungan pada sinar Matahari.<br>2. <i>Menembus Hambatan Atmosfer:</i> Penggunaan gelombang mikro memungkinkan sinyal menembus awan tebal, kabut, asap, dan hujan deras.<br>3. <i>Pengukuran Jarak Presisi:</i> Menghitung selisih waktu tempuh gelombang (sejak dipancarkan hingga kembali diterima) untuk mengukur jarak dan ketinggian objek secara akurat.",
+                "<b>Pemanfaatan Militer / Perang Era Modern:</b> Penggunaan pancaran sinar laser berenergi tinggi (LiDAR) dan sinyal pemancar radar buatan pada sistem rudal jelajah mandiri untuk mengunci target secara otomatis (Laser-guided Munitions / Terrain Contour Matching)."
+            ]
+        },
+        {
+            badge: "Komponen 2 (Sistem Aktif)",
+            title: "2. Atmosfer & Gelombang Mikro",
+            desc: "Sistem aktif menggunakan panjang gelombang mikro (seperti Band L, C, dan X) yang berkisar antara 1 mm hingga 1 meter, serta memiliki sifat fisis yang mampu menembus partikel atmosfer secara optimal.",
+            image: null,
+            list: [
+                "<b>Jendela Atmosfer Khusus:</b> Energi buatan dipancarkan pada rentang gelombang mikro yang berada dalam jendela atmosfer agar meminimalkan serapan gas (seperti H<sub>2</sub>O, CO<sub>2</sub>, O<sub>3</sub>).",
+                "<b>Penetrasi Awan & Hujan:</b> Mampu menembus awan tebal, kabut, asap, bahkan hujan deras tanpa hambatan berarti (<i>All-Weather Capability</i>).",
+                "<b>Keunggulan Daerah Tropis:</b> Sangat ideal digunakan di kawasan seperti Indonesia yang sering tertutup awan sepanjang tahun.",
+                "<b>Pemanfaatan Militer / Perang Era Modern:</b> Kemampuan tembus gelombang mikro (All-Weather) dimanfaatkan militer untuk operasi pengintaian 24/7 di daerah konflik yang sedang mengalami cuaca buruk, badai salju, atau asap tebal akibat ledakan bom tanpa terhalang cuaca."
+            ]
+        },
+        {
+            badge: "Komponen 3 (Sistem Aktif)",
+            title: "3. Objek Bumi & Hamburan Balik (Backscatter)",
+            desc: "Sinyal radar yang mengenai permukaan bumi akan dipantulkan kembali ke arah sensor. Tingkat pantulan balik ini dinamakan Backscatter.",
+            image: null,
+            list: [
+                "<b>Tekstur & Kekasaran:</b> Bangunan gedung tegak lurus menghasilkan pantulan ganda (Double Bounce) yang tampak sangat terang pada citra.",
+                "<b>Perairan Tenang:</b> Permukaan air bertindak sebagai cermin datar yang memantulkan sinyal menjauhi sensor (tampak sangat gelap/hitam).",
+                "<b>Kandungan Air (Moisture):</b> Memiliki kepekaan tinggi terhadap kadar air dalam tanah dan kelembapan struktur vegetasi.",
+                "<b>Macam-Macam Objek Fenomena Alam (Alami):</b> Pegunungan, puncak es, kawah gunung api, delta sungai, hutan alam, serta daerah genangan rawa.",
+                "<b>Macam-Macam Objek Fenomena Sosial/Budaya (Buatan Manusia):</b> Kawasan perkotaan, jaringan jalan, jembatan baja, pemukiman padat, pelabuhan, dan lahan perkebunan.",
+                "<b>Pemanfaatan Militer / Perang Era Modern:</b> Menganalisis efek pantulan sudut (double bounce) dari struktur baja untuk mendeteksi kendaraan militer stealth atau persenjataan berbahan logam yang disembunyikan di balik pepohonan padat (penetrasi kanopi hutan oleh Radar Band-L)."
+            ]
+        },
+        {
+            badge: "Komponen 4 (Sistem Aktif)",
+            title: "4. Satelit Radar / Transceiver",
+            desc: "Satelit radar (seperti Sentinel-1, ALOS-PALSAR, TerraSAR-X) dilengkapi sistem Transceiver (Pemancar + Penerima sinyal) serta antena sintetis (SAR - Synthetic Aperture Radar).",
+            image: null,
+            list: [
+                "<b>Antena SAR:</b> Memanfaatkan pergerakan satelit untuk mensimulasikan antena berukuran raksasa sehingga resolusi citra menjadi sangat tinggi.",
+                "<b>Polarimetri:</b> Sinyal dipancarkan dan diterima dalam polarisasi gelombang vertikal (V) atau horizontal (H) untuk identifikasi struktur objek.",
+                "<b>Macam-Macam Sensor (Sistem Aktif):</b><br>• <i>Sensor Radar (SAR):</i> Merekam pantulan sinyal gelombang mikro untuk menghasilkan gambaran spasial permukaan bumi.<br>• <i>Sensor LiDAR (Light Detection and Ranging):</i> Memancarkan impuls sinar laser menuju permukaan bumi untuk menghitung profil ketinggian objek dan pemodelan 3D.<br>• <i>Sensor Sonar:</i> Memancarkan gelombang suara di medium air.",
+                "<b>Macam-Macam Wahana (Sistem Aktif):</b><br>• <i>Satelit Radar Orbital:</i> Satelit pengorbit bumi khusus pembawa sensor radar (seperti Sentinel-1, ALOS-2).<br>• <i>Pesawat Udara Khusus Survei:</i> Digunakan mengusung sensor LiDAR/Radar udara untuk pemetaan topografi beresolusi amat tinggi.",
+                "<b>Pemanfaatan Militer / Perang Era Modern:</b> Penggunaan satelit militer SAR (Synthetic Aperture Radar) seperti Capella Space atau ICEYE untuk pengintaian ruang angkasa tak terbatas cuaca, serta drone helikopter membawa sensor LiDAR untuk memetakan ruang interior bunker/terowongan underground musuh."
+            ]
+        },
+        {
+            badge: "Komponen 5 (Sistem Aktif)",
+            title: "5. Perolehan Data & Klasifikasi Citra Non-Foto",
+            desc: "Citra non-foto adalah hasil perekaman menggunakan sensor elektronik (bukan kamera film) yang dipasang pada pita magnetik/digital. Berdasarkan referensi geografi, citra non-foto diklasifikasikan berdasarkan spektrum elektromagnetik, sensor, dan wahana yang digunakan:",
+            image: null,
+            list: [
+                "<b>Berdasarkan Spektrum Elektromagnetik:</b><br>• <i>Citra Inframerah Termal:</i> Citra yang dibuat dengan spektrum inframerah termal. Penginderaan ini didasarkan pada beda suhu objek dan daya pancarnya (emisivitas), sangat berguna untuk deteksi kebakaran hutan, pola arus laut, dan suhu permukaan bumi.<br>• <i>Citra Gelombang Mikro:</i> Citra yang dibuat dengan spektrum gelombang mikro.<br>• <i>Citra Radar:</i> Citra yang dibuat menggunakan spektrum gelombang mikro melalui sistem aktif (memancarkan sinyal sendiri lalu merekam pantulan balik/backscatter). Bebas hambatan cuaca dan awan.",
+                "<b>Berdasarkan Sensor yang Digunakan:</b><br>• <i>Citra Tunggal:</i> Citra yang dibuat dengan sensor tunggal yang saluran rekaman-nya tunggal.<br>• <i>Citra Multispektral:</i> Citra yang dibuat dengan sensor saluran ganda (multi-channel) yang merekam beberapa pita spektrum secara simultan.",
+                "<b>Berdasarkan Wahana yang Digunakan:</b><br>• <i>Citra Dirgantara (Airborne Image):</i> Citra non-foto yang dibuat menggunakan wahana yang beroperasi di udara/atmosfer (misalnya pesawat terbang, drone UAV, atau balon udara).<br>• <i>Citra Satelit (Satellite/Spaceborne Image):</i> Citra non-foto yang dibuat dari antariksa menggunakan wahana satelit mengorbit bumi (contoh: Landsat, SPOT, Sentinel, IKONOS).",
+                "<b>Teknologi Terapan Citra Non-Foto (Lanjutan):</b><br>• <i>Interferometri Radar (InSAR):</i> Menggabungkan dua citra radar untuk mengukur pergeseran permukaan tanah tingkat milimeter (deformasi gempa, pergeseran sesar, atau land subsidence).<br>• <i>Model Elevasi Digital (DEM/DSM/DTM):</i> Pemodelan bentuk permukaan bumi 3D presisi tinggi berbasis data altitude radar dan LiDAR.",
+                "<b>Pemanfaatan Militer / Perang Era Modern:</b> Pemanfaatan data Differential InSAR (DInSAR) untuk mendeteksi penggalian terowongan bawah tanah rahasia musuh, pergeseran tanah akibat ledakan uji coba nuklir bawah tanah, serta pemetaan topografi 3D mikro presisi tinggi untuk navigasi sistem rudal jelajah."
+            ]
+        },
+        {
+            badge: "Komponen 6 (Sistem Aktif)",
+            title: "6. Pengguna Data Radar (User & Aplikasi)",
+            desc: "Data radar diolah oleh pakar geodesi, geologi, serta pemantau bencana untuk kebutuhan analisis tingkat lanjut.",
+            image: null,
+            list: [
+                "<b>Manfaat Kebencanaan:</b> Pemetaan area genangan banjir secara real-time di malam hari dan pemantauan erupsi gunung api tertutup asap.",
+                "<b>Maritim & Militer:</b> Deteksi kapal ilegal (illegal fishing) di lautan serta pemantauan tumpahan minyak di laut.",
+                "<b>Topografi:</b> Pembuatan peta kontur bumi dan deformasi struktur infrastruktur (jembatan/gedung).",
+                "<b>Pemanfaatan Penginderaan Jauh Aktif di Berbagai Bidang:</b><br>• <i>Geodesi & Geologi:</i> Mengukur pergeseran sesar/lempeng tanah akibat gempa bumi dan penurunan muka tanah (land subsidence) menggunakan InSAR.<br>• <i>Kehutanan & Biomasa:</i> Mengukur tinggi kanopi hutan dan estimasi biomasa menggunakan LiDAR/Radar.<br>• <i>Kebencanaan Murni:</i> Pemetaan daerah terdampak banjir atau erupsi gunung api saat cuaca buruk/malam hari.<br>• <i>Navigasi Pelayaran & Maritim:</i> Pemantauan gunung es (iceberg) di kutub serta navigasi lalu lintas kapal pelayaran.",
+                "<b>Pemanfaatan Militer / Perang Era Modern:</b> Komando operasi militer maritim menggunakan gabungan data Radar SAR dan Sonar laut dalam untuk deteksi pergerakan kapal selam siluman, pengawasan blokade armada laut, serta panduan arah tempur (Battle Management System / BMS) waktu nyata."
+            ]
+        }
+    ];
+
+    function applyZoom() {
+        document.getElementById('zoom-wrapper').style.transform = `scale(${currentScale})`;
+    }
+
+    function zoomIn() {
+        if (currentScale < 1.8) {
+            currentScale += 0.15;
+            applyZoom();
+        }
+    }
+
+    function zoomOut() {
+        if (currentScale > 0.5) {
+            currentScale -= 0.15;
+            applyZoom();
+        }
+    }
+
+    function resetZoom() {
+        currentScale = 1;
+        applyZoom();
+    }
+
+    window.addEventListener('wheel', (e) => {
+        if (e.ctrlKey || e.metaKey) return;
+        if (e.deltaY < 0) {
+            zoomIn();
+        } else {
+            zoomOut();
+        }
+    }, { passive: true });
+
+    function switchSystem(mode) {
+        currentMode = mode;
+        const visualColumn = document.getElementById('visual-column');
+        const btnPasif = document.getElementById('btn-pasif');
+        const btnAktif = document.getElementById('btn-aktif');
+        const mainTitle = document.getElementById('main-title');
+        const comp1 = document.getElementById('comp-1');
+        const labelComp4 = document.getElementById('label-comp-4');
+
+        if(mode === 'aktif') {
+            visualColumn.classList.add('active-mode');
+            btnAktif.classList.add('active');
+            btnPasif.classList.remove('active');
+            mainTitle.innerText = "Sistem Penginderaan Jauh Interaktif (Sistem Aktif)";
+            
+            comp1.style.display = "none";
+            labelComp4.innerText = "4. Satelit Radar (Pemancar & Sensor)";
+
+            renderArrowsAktif();
+            startLightningTimer();
+        } else {
+            visualColumn.classList.remove('active-mode');
+            btnPasif.classList.add('active');
+            btnAktif.classList.remove('active');
+            mainTitle.innerText = "Sistem Penginderaan Jauh Interaktif (Sistem Pasif)";
+            
+            comp1.style.display = "flex";
+            labelComp4.innerText = "4. Sensor & Wahana";
+
+            renderArrowsPasif();
+            stopLightningTimer();
+        }
+
+        updateInfo(currentSelectedComp);
+    }
+
+    function renderArrowsPasif() {
+        const arrowGroup = document.getElementById('arrows-group');
+        arrowGroup.innerHTML = `
+            <line x1="90" y1="90" x2="100" y2="430" stroke="#ea580c" stroke-width="3" stroke-dasharray="6,3" marker-end="url(#arrow-orange)" />
+            <line x1="100" y1="430" x2="310" y2="90" stroke="#0284c7" stroke-width="3" stroke-dasharray="6,3" marker-end="url(#arrow-blue)" />
+            <line x1="310" y1="90" x2="400" y2="430" stroke="#9333ea" stroke-width="3" stroke-dasharray="6,3" marker-end="url(#arrow-purple)" />
+            <line x1="400" y1="430" x2="530" y2="430" stroke="#9333ea" stroke-width="3" stroke-dasharray="6,3" marker-end="url(#arrow-purple)" />
+        `;
+    }
+
+    function renderArrowsAktif() {
+        const arrowGroup = document.getElementById('arrows-group');
+        arrowGroup.innerHTML = `
+            <line x1="290" y1="90" x2="80" y2="430" stroke="#38bdf8" stroke-width="3.5" stroke-dasharray="6,3" marker-end="url(#arrow-cyan)" />
+            <line x1="120" y1="430" x2="320" y2="90" stroke="#10b981" stroke-width="3.5" stroke-dasharray="6,3" marker-end="url(#arrow-green)" />
+            <line x1="320" y1="90" x2="400" y2="430" stroke="#9333ea" stroke-width="3" stroke-dasharray="6,3" marker-end="url(#arrow-purple)" />
+            <line x1="400" y1="430" x2="530" y2="430" stroke="#9333ea" stroke-width="3" stroke-dasharray="6,3" marker-end="url(#arrow-purple)" />
+        `;
+    }
+
+    function updateInfo(index) {
+        currentSelectedComp = index;
+        const data = (currentMode === 'aktif') ? aktifData[index] : pasifData[index];
+        
+        document.getElementById('info-badge').innerText = data.badge;
+        document.getElementById('info-title').innerText = data.title;
+        document.getElementById('info-desc').innerText = data.desc;
+
+        const imgWrapper = document.getElementById('info-image-wrapper');
+        if (data.image) {
+            imgWrapper.innerHTML = `
+                <div class="info-image-container">
+                    <img src="${data.image}" alt="${data.title}">
+                    <div class="info-image-caption">${data.imageCaption || ''}</div>
+                </div>
+            `;
+        } else {
+            imgWrapper.innerHTML = '';
+        }
+        
+        const listElement = document.getElementById('info-list');
+        listElement.innerHTML = '';
+        data.list.forEach(itemText => {
+            const li = document.createElement('li');
+            li.innerHTML = itemText;
+            listElement.appendChild(li);
+        });
+
+        for(let i = 1; i <= 6; i++) {
+            const comp = document.getElementById(`comp-${i}`);
+            if(comp) {
+                if(i === index + 1) {
+                    comp.classList.add('active');
+                } else {
+                    comp.classList.remove('active');
+                }
+            }
+        }
+    }
+
+    createStars();
+    renderArrowsPasif();
+    updateInfo(0);
+</script>
+
+</body>
+</html>
